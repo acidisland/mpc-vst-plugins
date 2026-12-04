@@ -481,6 +481,7 @@ static void set_param_now(AEffect *e, int32_t i, float n) {
          * how far MPC moved since its previous event, in that direction, so the turn goes on and can reverse. */
         int ahead = fabsf(pos - cur) >= tickmax;
         float d = turning && ahead ? pos - lastp : pos - cur, dist = fabsf(d);
+        if (p->nudge_pct > 0) { FILE *lf = fopen("/tmp/griddler_steps.log", "a"); if (lf) { fprintf(lf, "%lld pos=%.3f cur=%.3f lastp=%.3f turning=%d\n", now, pos, cur, lastp, turning); fclose(lf); } }   /* TEMP step log */
         if (turning && ahead && d == 0 && !edge) return;   /* MPC clamped at an end and sent the same value: the host reads it back */
         if ((p->qlink_ticks > 1 || p->nudge_pct > 0) && (fabsf(pos - roundf(pos)) > 0.001f || edge) && dist < tickmax && d != 0) {
             __atomic_store(&w->last_pos[i], &pos, __ATOMIC_RELAXED);
