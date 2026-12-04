@@ -491,7 +491,7 @@ static void set_param_now(AEffect *e, int32_t i, float n) {
                 if (fabsf(w->qacc[i]) < p->qlink_ticks) return;   /* the host reads the same value back */
                 w->qacc[i] = 0;
             }
-            steps = roundf(cur) + (d > 0 ? 1 : -1) * (p->nudge_pct > 0 && dist / span < 0.009f ? fmaxf(1.0f, roundf(span / 128.0f)) : 1.0f);
+            steps = roundf(cur) + (d > 0 ? 1 : -1) * (p->nudge_pct > 0 && fabsf(dist / span - 1.0f / 128) < 0.0004f ? fmaxf(1.0f, roundf(span / 128.0f)) : 1.0f);
         } else {
             w->qacc[i] = 0;
             steps = settle(pos, cur, lastp);
