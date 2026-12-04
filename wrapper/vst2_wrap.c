@@ -680,7 +680,7 @@ static void rev_scan(wrap_t *w) {
             if (!rev_reported(i)) continue;
             float v = get_norm(w, i);
             float last; __atomic_load(&w->last_norm[i], &last, __ATOMIC_RELAXED);
-            if (fabsf(v - last) > 1e-4f) { __atomic_store(&w->last_norm[i], &v, __ATOMIC_RELAXED); w->master(&w->fx, audioMasterAutomate, i, 0, 0, v); }
+            if (fabsf(v - last) > 1e-4f) { if (PARAMS[i].nudge_pct > 0 && mono_ms() - __atomic_load_n(&w->last_pos_ms[i], __ATOMIC_RELAXED) < NUDGE_GESTURE_MS) { w->last_rev[0] = 0; continue; } __atomic_store(&w->last_norm[i], &v, __ATOMIC_RELAXED); w->master(&w->fx, audioMasterAutomate, i, 0, 0, v); }
         }
     }
 }
