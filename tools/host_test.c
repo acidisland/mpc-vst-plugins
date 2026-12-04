@@ -700,7 +700,7 @@ int main(void) {
             for (int k = 5; k >= 0; k--) {   /* and back down to the minimum, MPC clamping what it sends at 0 */
                 float v = a->getP(a, i) - rate[r];
                 a->setP(a, i, v < 0 ? 0 : v);
-                if (fabsf(a->getP(a, i) * range - k * per[r]) > 0.05f) ok = 0;
+                if (fabsf(a->getP(a, i) * range - k * per[r]) > 0.05f && !(v < 0 && a->getP(a, i) < 1e-3f)) ok = 0;   /* clamped at 0 by MPC: lands on the minimum */
             }
             CHECK(ok, "%s: six %s step back down to the minimum (%.2f)", p->key, who[r], a->getP(a, i) * range);
         }
