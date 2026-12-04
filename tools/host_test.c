@@ -690,15 +690,15 @@ int main(void) {
         float range = p->max - p->min, rate[2] = {1.0f / 128, 0.01f}, per[2] = {fmaxf(1.0f, roundf(range / 128.0f)), 1.0f};   /* a Q-Link event and a data wheel click, of the whole range */
         const char *who[2] = {"Q-Link events", "data wheel clicks"};
         for (int r = 0; r < 2; r++) {
-            a->setP(a, i, 0); int ok = 1;
+            a->setP(a, i, 0); int ok = 1; float mpos = 0;   /* MPC keeps its own running value: a Q-Link steps it 1/128 an event whatever the plugin reads back */
             for (int k = 1; k <= 6; k++) {
-                a->setP(a, i, a->getP(a, i) + rate[r]);
+                mpos = r ? a->getP(a, i) + rate[r] : mpos + rate[r]; a->setP(a, i, mpos);
                 if (fabsf(a->getP(a, i) * range - k * per[r]) > 0.05f) ok = 0;
             }
             CHECK(ok, "%s: six %s step six, not %.0f at a time (%.2f)", p->key, who[r], range * rate[r], a->getP(a, i) * range);
             ok = 1;
             for (int k = 5; k >= 0; k--) {   /* and back down to the minimum, MPC clamping what it sends at 0 */
-                float v = a->getP(a, i) - rate[r];
+                float v = r ? a->getP(a, i) - rate[r] : mpos - rate[r]; mpos = v;
                 a->setP(a, i, v < 0 ? 0 : v);
                 if (fabsf(a->getP(a, i) * range - k * per[r]) > 0.05f && !(v < 0 && a->getP(a, i) < 1e-3f)) ok = 0;   /* clamped at 0 by MPC: lands on the minimum */
             }
