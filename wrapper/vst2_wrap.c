@@ -443,12 +443,19 @@ static void set_param_now(AEffect *e, int32_t i, float n) {
          * wheel then takes qlink_ticks clicks per option too: opt in only where that is wanted. */
         float pos = clamp01(n) * (p->nopts - 1), cur = get_norm(w, i) * (p->nopts - 1), idx;
         nudge = fabsf(pos - roundf(pos)) > 0.001f;
-        if (p->nudge_pct > 0 && nudge && fabsf(pos - cur) >= 1.5f && fabsf(pos - cur) < fmaxf(0.5f, (p->nopts - 1) * p->nudge_pct / 100.0f)) {
-            /* "nudge_pct" on a long option list: MPC adopts the read-back of an option list, so a wheel click or Q-Link event
-             * answered with one option never leaves MPC's value ahead of the plugin's (no jiggle, no snap at the end) */
+        float lastp; __atomic_load(&w->last_pos[i], &lastp, __ATOMIC_RELAXED);
+        long long now = mono_ms(), lastms = __atomic_load_n(&w->last_pos_ms[i], __ATOMIC_RELAXED);
+        float tickmax = fmaxf(0.5f, (p->nopts - 1) * p->nudge_pct / 100.0f);
+        /* during a turn MPC keeps its own running value ahead of the plugin's one-option steps, so |pos - cur| grows past tickmax
+         * after a few events: within NUDGE_GESTURE_MS an event is then measured from MPC's previous one (pos - lastp) */
+        int ahead = p->nudge_pct > 0 && lastp >= 0 && now - lastms < NUDGE_GESTURE_MS && fabsf(pos - cur) >= tickmax;
+        float dd = ahead ? pos - lastp : pos - cur;
+        if (p->nudge_pct > 0 && nudge && fabsf(dd) >= 1.5f && fabsf(dd) < tickmax) {
+            /* "nudge_pct" on a long option list: one option per wheel click or Q-Link event */
             w->qacc[i] = 0;
-            w->last_pos[i] = pos;
-            idx = roundf(cur) + (pos > cur ? 1 : -1);
+            __atomic_store(&w->last_pos[i], &pos, __ATOMIC_RELAXED);
+            __atomic_store_n(&w->last_pos_ms[i], now, __ATOMIC_RELAXED);
+            idx = roundf(cur) + (dd > 0 ? 1 : -1);
         } else if (p->qlink_ticks > 1 && nudge && fabsf(pos - cur) < 0.5f) {
             float d = pos - cur;
             w->last_pos[i] = pos;
@@ -461,6 +468,7 @@ static void set_param_now(AEffect *e, int32_t i, float n) {
             w->qacc[i] = 0;                  /* picked or jumped outright: nothing banked */
             idx = settle(pos, cur, w->last_pos[i]);
             w->last_pos[i] = pos;
+            __atomic_store_n(&w->last_pos_ms[i], mono_ms(), __ATOMIC_RELAXED);
         }
         n = clamp01(idx / (p->nopts - 1));
     }
