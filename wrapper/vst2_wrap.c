@@ -443,7 +443,13 @@ static void set_param_now(AEffect *e, int32_t i, float n) {
          * wheel then takes qlink_ticks clicks per option too: opt in only where that is wanted. */
         float pos = clamp01(n) * (p->nopts - 1), cur = get_norm(w, i) * (p->nopts - 1), idx;
         nudge = fabsf(pos - roundf(pos)) > 0.001f;
-        if (p->qlink_ticks > 1 && nudge && fabsf(pos - cur) < 0.5f) {
+        if (p->nudge_pct > 0 && nudge && fabsf(pos - cur) >= 1.5f && fabsf(pos - cur) < fmaxf(0.5f, (p->nopts - 1) * p->nudge_pct / 100.0f)) {
+            /* "nudge_pct" on a long option list: MPC adopts the read-back of an option list, so a wheel click or Q-Link event
+             * answered with one option never leaves MPC's value ahead of the plugin's (no jiggle, no snap at the end) */
+            w->qacc[i] = 0;
+            w->last_pos[i] = pos;
+            idx = roundf(cur) + (pos > cur ? 1 : -1);
+        } else if (p->qlink_ticks > 1 && nudge && fabsf(pos - cur) < 0.5f) {
             float d = pos - cur;
             w->last_pos[i] = pos;
             if (d * w->qacc[i] < 0) w->qacc[i] = 0;
